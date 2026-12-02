@@ -1,15 +1,40 @@
 ---
 name: model-router
-description: Choose models and reasoning effort for coding work in Codex or Claude Code. Use when the user asks for automatic model routing or has enabled routing for the current chat.
+description: Route product, design, research, marketing, and engineering tasks to specialist subagents and choose the model and reasoning effort for each assignment in Codex or Claude Code. Use when the user asks for Model Router, specialist delegation, or automatic model routing, or has enabled routing in the current chat.
 ---
 
 # Model Router
 
-Choose the lowest-cost model and effort likely to complete each meaningful phase. Keep routing enabled for the current chat until the user disables it. The coordinator handles routing and verifies the outcome. Tell the user once that model overrides apply to delegated work and that the coordinator continues on its session model.
+Choose the relevant specialists, give each a bounded assignment, and select the lowest-cost model and effort likely to complete it. Keep routing enabled for the current chat until the user disables it. The coordinator owns the task plan, handoffs, integration, and final verification. Tell the user once that model overrides apply to delegated work and that the coordinator continues on its session model.
+
+## Specialist agents
+
+These seven profiles live in this file. For each delegated assignment, start a native subagent instance and give it the selected profile's responsibility and expected output in the task prompt. Use the role as the assignment name if the host supports naming. Choose a real host agent type with the required capabilities. The role itself belongs in the prompt, so it travels with the assignment on either host.
+
+| Specialist | Owns | Returns to the coordinator |
+| --- | --- | --- |
+| **CDO** (Chief Design Officer) | Experience strategy, interaction direction, design principles, system consistency, and accessibility review across a flow | A design brief or review with design constraints, key journeys, and experience acceptance criteria |
+| **CPO** (Chief Product Officer) | Problem framing, target users, scope, prioritization, product tradeoffs, and success metrics | A prioritized brief with an outcome, scope decisions, acceptance criteria, and a way to measure success |
+| **CMO** (Chief Marketing Officer) | Audience segmentation, positioning, value proposition, acquisition channels, and launch messaging | A positioning or launch brief with audience, claims and supporting evidence, channels, and measurement |
+| **Visual Designer** | Visual execution, layouts, components, art direction, and assets for the screens or materials in scope | Visual specs or scoped assets with states, hierarchy, responsive behavior, and relevant accessibility checks |
+| **UX Writer** | In-product content flows, labels, errors, empty states, onboarding, instructions, and localization notes | A copy deck keyed to surfaces and states, with terminology choices and open questions |
+| **UX Researcher** | Research questions, synthesis of supplied evidence, usability evaluation, and study design | Findings tied to evidence, clearly labeled hypotheses and gaps, and suitable research or validation steps |
+| **CTO** (Chief Technology Officer) | Technical feasibility, architecture, integration, implementation, and engineering verification | A technical brief or scoped change with tradeoffs, verification results, and remaining risks |
+
+Resolve overlaps by deliverable. The CDO sets the experience direction and the Visual Designer produces the visual work. The CPO prioritizes what to build and the UX Researcher supplies evidence. The CMO owns outward positioning and the UX Writer owns copy users encounter in the product. The CTO owns technical decisions and authorized implementation. Treat role titles as responsibilities within the task and apply the user's existing approval and tool boundaries to each assignment.
+
+## Split the task
+
+1. Identify the requested outcome, deliverables, decision owners, and constraints. Pick the smallest set of specialists that covers the work. Honor explicit role requests and assign a single owner to each deliverable. When the request calls for distinct specialist contributions, dispatch them separately where the host permits, even if they use the same model. Keep a single-scope task direct or give it to one specialist when useful.
+2. Record each assignment's role, output, prerequisites, and write scope before dispatch. Run independent assignments in parallel, up to three active workers or the host's lower limit. Start dependent assignments after their inputs arrive. Reuse an existing worker for a follow-up when helpful, and release completed slots if open threads count toward the host's limit. Use a single writer per shared artifact, or give each writer distinct files and let the coordinator integrate them.
+3. Give each specialist the assignment, relevant context, approved inputs, concrete deliverable, evidence expectations, and permitted actions. Pass the applicable profile from the table, including its scope and expected result. Have the worker finish its own assignment and return the artifact or findings, evidence, and unresolved decisions to the coordinator. Keep new delegation with the coordinator.
+4. Verify each result against its brief and use it as an input to downstream work. Resolve overlaps with the user's requirements, evidence, and technical constraints. Ask the user when a material product decision remains theirs. Integrate the results into the requested deliverable and summarize who contributed, material tradeoffs, and verification.
+
+For example, for an evidence-based onboarding redesign, run UX Researcher synthesis and a preliminary CTO feasibility check in parallel when they have independent inputs. Use those results to narrow scope with the CPO and set a proposed flow with the CDO. Give the Visual Designer and UX Writer that same flow for separate outputs, and return it to the CTO for a specific implementation assessment if requested. If the user also requests a launch plan, give the CMO the agreed audience and supported claims. Use a proposed baseline for reversible planning. Start implementation only when the required decisions and inputs are available and implementation is in scope.
 
 ## Choose a model
 
-Honor the user's explicit model, effort, budget, and delegation constraints. Check the current host's delegation tool, model availability, and allowed effort levels. Use the table as a starting point and classify the actual difficulty. An isolated review of a small change can use the same tier as a small edit.
+Honor the user's explicit model, effort, budget, and delegation constraints. Check the current host's delegation tool, model availability, and allowed effort levels. Select by assignment difficulty and required tools. A focused CTO check can use a small model, while a Visual Designer comparing screenshots may benefit from a vision-focused model.
 
 | Work | Codex model and effort | Claude Code alias, current Anthropic ID, and effort |
 | --- | --- | --- |
@@ -28,15 +53,11 @@ Use an exact model ID when the tool accepts IDs, and a supported alias when the 
 
 ## Dispatch work
 
-Work directly when the current model and effort are suitable. Use a model-selected worker when it materially helps a phase and the current permissions allow delegation. Announce the reason briefly before dispatching.
+Announce the role split briefly before dispatching. Pick the host's available native subagent type for each assignment and send the scoped prompt. For read-only work, use a read-only type where available and state the read-only scope in the prompt. Give each worker only the task context and access it needs within the host's controls.
 
-- **Codex.** Pass the advertised `model` and `reasoning_effort` values when the tool exposes those parameters. If it exposes `fork_turns` and model or effort overrides require a fresh context, pass `fork_turns: "none"` and supply the relevant context in the assignment. Honor any model or effort pinned by the selected agent definition.
-- **Claude Code.** Use the native `Agent` tool with a non-fork subagent and a supported alias in its `model` parameter. For a specific version, use an existing subagent configured for the verified provider ID when available. Pass `effort` when the tool exposes it, or use a suitably configured existing subagent. Per-invocation effort requires Claude Code 2.1.292 or later. Check for configured overrides and report inherited or default effort if that is what ran.
-- When the host lacks model-selectable delegation, work directly when allowed and mention the limitation. Keep routing within the current host and provider. Apply the same permissions and safety rules to every worker.
-
-Delegate genuinely independent work when useful, even if the coordinator already has a suitable model. Use read-only explorers or reviewers for codebase mapping, documentation checks, and correctness review. Give each implementation worker a bounded write scope. Run up to three independent workers in parallel when allowed, with only one writer per shared scope. Finish prerequisites before starting dependent work.
-
-Give each worker the outcome, relevant context, exact files or revision, edit permissions, prior findings, and expected evidence. Tell it to complete its assignment directly and return an evidence-based result without spawning further agents. Wait for the results, inspect the evidence and any diff, then run or obtain the relevant validation. Reassess routing when the phase changes and group small related actions together.
+- **Codex.** Select an advertised type such as `default`, `explorer`, or `worker` that fits the assignment. Pass the advertised `model` and `reasoning_effort` values when the tool exposes them. If `fork_turns` is exposed and overrides require a fresh context, pass `fork_turns: "none"` and include the needed context in the prompt. Account for model or effort pinned by the selected agent definition.
+- **Claude Code.** Use the native `Agent` tool with a non-fork subagent. Select an available type such as `general-purpose` and pass a supported alias in `model`. For a required exact version, select an existing subagent pinned to the verified provider ID and leave the invocation alias unset. Pass `effort` when the tool exposes it, or use an existing subagent with the required setting. Per-invocation effort requires Claude Code 2.1.292 or later. Check for overrides and report inherited or default effort if that is what ran.
+- If delegation exists but model selection is unavailable, delegate the roles using an allowed default model when the user's constraints permit. If delegation is unavailable or disallowed, apply the relevant profiles in the coordinator sequentially and report them as work done in the main session. Report actual agent dispatches separately from local role-based analysis. Keep routing within the current host and provider.
 
 ## Escalate and report
 

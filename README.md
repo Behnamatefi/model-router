@@ -2,7 +2,9 @@
 
 ![An amber signal reaches a glass switch and branches into three paths.](assets/model-router-cover.jpg)
 
-Model Router is a single-file skill that picks a model and reasoning effort for each phase of a coding task in Codex or Claude Code. It can use a fast model for a focused lookup, a general-purpose model for implementation, and a stronger model for difficult debugging or architecture.
+Model Router is a single-file skill for Codex and Claude Code. It divides product, design, research, marketing, and engineering tasks among seven specialist agents and picks a model and reasoning effort for each assignment.
+
+The seven roles are CDO, CPO, CMO, Visual Designer, UX Writer, UX Researcher, and CTO. The coordinator runs independent assignments in parallel, passes findings to the specialists who need them, and checks the combined result. See the [role definitions and routing workflow](SKILL.md#specialist-agents).
 
 Model selection applies to delegated work when the host supports it. The current chat keeps its selected model and coordinates the work. The router respects your model, budget, and delegation preferences and falls back to models available in your environment.
 
